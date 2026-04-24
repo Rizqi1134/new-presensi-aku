@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Presensi – SMAN 1 Sleman</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+  <!-- React + Babel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- HTML5-QRCode -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --blue-primary: #1d4ed8;
+      --blue-light: #3b82f6;
+      --blue-pale: #eff6ff;
+      --blue-border: #bfdbfe;
+      --accent: #f59e0b;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --bg-app: #f0f5ff;
+      --bg-card: #ffffff;
+      --shadow-lg: 0 10px 40px rgba(29,78,216,0.12);
+      --shadow-md: 0 4px 16px rgba(29,78,216,0.08);
+    }
+    * { box-sizing: border-box; }
+    html, body, #root { height: 100%; margin: 0; }
+    body {
+      font-family: 'Lexend', sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+    }
+
+    /* ── Clock ── */
+    .clock-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(3rem, 8vw, 6rem);
+      font-weight: 600;
+      color: var(--blue-primary);
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+    .date-display {
+      font-family: 'Lexend', sans-serif;
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* ── Navbar ── */
+    .navbar {
+      background: var(--blue-primary);
+      box-shadow: 0 2px 16px rgba(29,78,216,0.25);
+    }
+
+    /* ── Tab pills ── */
+    .tab-pill {
+      transition: all 0.2s;
+      cursor: pointer;
+      border-radius: 9999px;
+      padding: 0.5rem 1.5rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .tab-pill.active {
+      background: #fff;
+      color: var(--blue-primary);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+    }
+    .tab-pill.inactive {
+      color: rgba(255,255,255,0.75);
+    }
+    .tab-pill.inactive:hover { color: #fff; }
+
+    /* ── Kiosk standby ring ── */
+    .standby-ring {
+      width: 240px; height: 240px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #e0ebff 0%, #c7d9ff 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 12px rgba(59,130,246,0.08), 0 0 0 24px rgba(59,130,246,0.04);
+      animation: pulse-ring 3s ease-in-out infinite;
+    }
+    @keyframes pulse-ring {
+      0%,100% { box-shadow: 0 0 0 12px rgba(59,130,246,0.08), 0 0 0 24px rgba(59,130,246,0.04); }
+      50% { box-shadow: 0 0 0 18px rgba(59,130,246,0.12), 0 0 0 36px rgba(59,130,246,0.06); }
+    }
+
+    /* ── Mode toggle ── */
+    .mode-btn {
+      border: 2px solid var(--blue-border);
+      background: #fff;
+      color: var(--text-muted);
+      border-radius: 12px;
+      padding: 0.6rem 1.4rem;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.18s;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .mode-btn.active {
+      background: var(--blue-primary);
+      color: #fff;
+      border-color: var(--blue-primary);
+      box-shadow: 0 4px 14px rgba(29,78,216,0.3);
+    }
+    .mode-btn:not(.active):hover {
+      border-color: var(--blue-light);
+      color: var(--blue-primary);
+    }
+
+    /* ── QR reader container ── */
+    #qr-reader { width: 100%; border-radius: 12px; overflow: hidden; }
+    #qr-reader video { border-radius: 12px; }
+
+    /* ── Pop-up overlay ── */
+    .popup-overlay {
+      position: fixed; inset: 0;
+      background: rgba(15,23,42,0.55);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000;
+      animation: fadeIn 0.2s;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .popup-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 2.5rem 2rem;
+      max-width: 380px; width: 90%;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.18);
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    /* ── Status badges ── */
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .badge-hadir   { background: #d1fae5; color: #065f46; }
+    .badge-terlambat { background: #fef3c7; color: #92400e; }
+    .badge-sakit   { background: #dbeafe; color: #1e40af; }
+    .badge-izin    { background: #e0e7ff; color: #3730a3; }
+    .badge-alpha   { background: #fee2e2; color: #991b1b; }
+
+    /* ── Table ── */
+    .data-table th {
+      background: var(--blue-pale);
+      color: var(--blue-primary);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.75rem 1rem;
+    }
+    .data-table td {
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.85rem;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #f8faff; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--bg-card);
+      border-radius: 16px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid #e8f0fe;
+    }
+
+    /* ── Input ── */
+    .input-field {
+      border: 2px solid var(--blue-border);
+      border-radius: 10px;
+      padding: 0.65rem 1rem;
+      font-family: 'Lexend', sans-serif;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s;
+      width: 100%;
+      background: #fff;
+      color: var(--text-main);
+    }
+    .input-field:focus {
+      border-color: var(--blue-light);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+    }
+
+    /* ── Btn primary ── */
+    .btn-primary {
+      background: var(--blue-primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.65rem 1.5rem;
+      font-family: 'Lexend', sans-serif;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.18s, box-shadow 0.18s, transform 0.1s;
+    }
+    .btn-primary:hover { background: #1e40af; box-shadow: 0 4px 14px rgba(29,78,216,0.3); }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.65rem 1.5rem;
+      font-family: 'Lexend', sans-serif;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .btn-success:hover { background: #059669; }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--blue-primary);
+      border: 2px solid var(--blue-border);
+      border-radius: 10px;
+      padding: 0.6rem 1.4rem;
+      font-family: 'Lexend', sans-serif;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .btn-outline:hover { border-color: var(--blue-primary); background: var(--blue-pale); }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c7d9ff; border-radius: 4px; }
+
+    /* ── Admin sub-tabs ── */
+    .admin-tab {
+      padding: 0.5rem 1.2rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.18s;
+      color: var(--text-muted);
+      border: 2px solid transparent;
+    }
+    .admin-tab.active {
+      background: var(--blue-pale);
+      color: var(--blue-primary);
+      border-color: var(--blue-border);
+    }
+    .admin-tab:not(.active):hover { color: var(--blue-primary); }
+
+    /* ── Stat card ── */
+    .stat-card {
+      border-radius: 14px;
+      padding: 1.2rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem;
+    }
+
+    /* ── Decorative bg stripe ── */
+    .kiosk-bg {
+      background: linear-gradient(160deg, #eef4ff 0%, #f0f5ff 60%, #fafbff 100%);
+      min-height: calc(100vh - 56px);
+    }
+
+    .shimmer {
+      background: linear-gradient(90deg, #f0f5ff 25%, #e0ebff 50%, #f0f5ff 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ═══════════════════════════════════════════════
+   KONFIGURASI
+═══════════════════════════════════════════════ */
+const CONFIG = {
+  SCHOOL_NAME: "SMAN 1 Sleman",
+  APP_NAME: "SMART PRESENSI",
+  BATAS_MASUK: { hour: 7, minute: 0 },    // 07:00 = batas hadir
+  GAS_URL: "https://script.google.com/macros/s/AKfycbz2WvpEbYOQ_7drQBvOSBvdx5277_eoMRkZHV8NINaIeBb5AZdOZnB6Nb1cOtHCb3dL/exec",
+  ADMIN_PIN: "1234",
+};
+
+/* ═══════════════════════════════════════════════
+   DATA SISWA DUMMY
+═══════════════════════════════════════════════ */
+const STUDENTS = [
+  { nis: "24001", nama: "Aisyah Nur Fadila",    kelas: "XII IPA 1" },
+  { nis: "24002", nama: "Bintang Ramadhan",      kelas: "XII IPA 1" },
+  { nis: "24003", nama: "Clarissa Dewi Putri",   kelas: "XII IPA 2" },
+  { nis: "24004", nama: "Daffa Arya Kusuma",     kelas: "XII IPS 1" },
+  { nis: "24005", nama: "Elsa Maulidya",         kelas: "XII IPS 1" },
+  { nis: "24006", nama: "Fariz Hernawan",        kelas: "XI IPA 1" },
+  { nis: "24007", nama: "Galuh Sekar Arum",      kelas: "XI IPA 2" },
+  { nis: "24008", nama: "Hendra Prasetya",       kelas: "XI IPS 1" },
+  { nis: "24009", nama: "Indira Puspita Sari",   kelas: "XI IPS 2" },
+  { nis: "24010", nama: "Jovan Tri Putra",       kelas: "X IPA 1"  },
+  { nis: "24011", nama: "Kirana Wahyu Ningsih",  kelas: "X IPA 2"  },
+  { nis: "24012", nama: "Luthfi Akbar Maulana",  kelas: "X IPS 1"  },
+  { nis: "24013", nama: "Maya Sari Dewi",        kelas: "X IPS 2"  },
+  { nis: "24014", nama: "Naufal Rizky Fauzan",   kelas: "XII IPA 2" },
+  { nis: "24015", nama: "Okta Virgiawan",        kelas: "XI IPA 1" },
+];
+
+/* ═══════════════════════════════════════════════
+   HELPER: localStorage
+═══════════════════════════════════════════════ */
+const LS_KEY = "smartpresensi_logs_v2";
+function loadLogs() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; }
+  catch { return []; }
+}
+function saveLogs(logs) {
+  localStorage.setItem(LS_KEY, JSON.stringify(logs));
+}
+
+/* ═══════════════════════════════════════════════
+   HELPER: kirim ke Google Apps Script
+═══════════════════════════════════════════════ */
+async function sendToGAS(payload) {
+  try {
+    await fetch(CONFIG.GAS_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) {
+    console.warn("GAS send failed:", e);
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   HELPER: status kehadiran
+═══════════════════════════════════════════════ */
+function getAttendanceStatus(now) {
+  const { hour, minute } = CONFIG.BATAS_MASUK;
+  const batas = new Date(now);
+  batas.setHours(hour, minute, 0, 0);
+  return now > batas ? "Terlambat" : "Hadir";
+}
+
+/* ═══════════════════════════════════════════════
+   HELPER: format tanggal
+═══════════════════════════════════════════════ */
+function formatDate(dt) {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric"
+  }).format(new Date(dt));
+}
+function formatTime(dt) {
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).format(new Date(dt));
+}
+function dateKey(dt) {
+  return new Date(dt).toLocaleDateString("id-ID", { year: "numeric", month: "2-digit", day: "2-digit" });
+}
+function monthKey(dt) {
+  return new Date(dt).toLocaleDateString("id-ID", { year: "numeric", month: "long" });
+}
+
+/* ═══════════════════════════════════════════════
+   STATUS BADGE
+═══════════════════════════════════════════════ */
+function StatusBadge({ status }) {
+  const cls = {
+    "Hadir": "badge badge-hadir",
+    "Terlambat": "badge badge-terlambat",
+    "Sakit": "badge badge-sakit",
+    "Izin": "badge badge-izin",
+    "Alpha": "badge badge-alpha",
+  }[status] || "badge";
+  return <span className={cls}>{status}</span>;
+}
+
+/* ═══════════════════════════════════════════════
+   POP-UP HASIL SCAN
+═══════════════════════════════════════════════ */
+function ScanPopup({ result, onClose }) {
+  useEffect(() => {
+    const t = setTimeout(onClose, 4500);
+    return () => clearTimeout(t);
+  }, [result]);
+
+  if (!result) return null;
+
+  const isSuccess = result.type === "success";
+  const isLate = result.status === "Terlambat";
+
+  return (
+    <div className="popup-overlay" onClick={onClose}>
+      <div className="popup-card" onClick={e => e.stopPropagation()}>
+        {isSuccess ? (
+          <>
+            <div style={{
+              width: 72, height: 72, borderRadius: "50%", margin: "0 auto 1.25rem",
+              background: isLate ? "#fef3c7" : "#d1fae5",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "2rem"
+            }}>
+              {isLate
+                ? <i className="fa-solid fa-clock" style={{ color: "#d97706" }} />
+                : <i className="fa-solid fa-circle-check" style={{ color: "#059669" }} />}
+            </div>
+            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.35rem" }}>
+              Presensi Berhasil
+            </div>
+            <h2 style={{ fontSize: "1.4rem", fontWeight: 800, margin: "0 0 0.25rem", color: "var(--text-main)" }}>
+              {result.nama}
+            </h2>
+            <p style={{ margin: "0 0 1rem", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+              {result.kelas} · NIS {result.nis}
+            </p>
+            <StatusBadge status={result.status} />
+            <p style={{ marginTop: "0.85rem", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+              Pukul {formatTime(result.ts)}
+            </p>
+          </>
+        ) : (
+          <>
+            <div style={{
+              width: 72, height: 72, borderRadius: "50%", margin: "0 auto 1.25rem",
+              background: "#fee2e2",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "2rem"
+            }}>
+              <i className="fa-solid fa-triangle-exclamation" style={{ color: "#dc2626" }} />
+            </div>
+            <div style={{ fontSize: "0.75rem", color: "#dc2626", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.35rem" }}>
+              Ditolak
+            </div>
+            <h2 style={{ fontSize: "1.2rem", fontWeight: 800, margin: "0 0 0.5rem", color: "var(--text-main)" }}>
+              {result.message}
+            </h2>
+            <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.85rem" }}>
+              {result.detail || "Silakan hubungi admin."}
+            </p>
+          </>
+        )}
+        <button
+          onClick={onClose}
+          style={{ marginTop: "1.5rem", padding: "0.5rem 2rem", borderRadius: "9999px", border: "none", background: "#f1f5f9", cursor: "pointer", fontFamily: "Lexend", fontWeight: 600, color: "var(--text-muted)" }}
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   KIOSK – REAL-TIME CLOCK
+═══════════════════════════════════════════════ */
+function LiveClock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  return (
+    <div style={{ textAlign: "center" }}>
+      <div className="clock-display">{hh}<span style={{ opacity: 0.45 }}>:</span>{mm}<span style={{ opacity: 0.25, fontSize: "55%" }}>:{ss}</span></div>
+      <div className="date-display" style={{ marginTop: "0.3rem" }}>
+        {new Intl.DateTimeFormat("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now)}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   KIOSK TAB
+═══════════════════════════════════════════════ */
+function KioskTab({ logs, onRecord }) {
+  const [mode, setMode] = useState("usb"); // "usb" | "webcam"
+  const [scanResult, setScanResult] = useState(null);
+  const usbBuffer = useRef("");
+  const usbTimeout = useRef(null);
+  const qrScannerRef = useRef(null);
+  const qrContainerRef = useRef(null);
+  const hiddenInputRef = useRef(null);
+
+  /* ── process NIS ── */
+  const processNIS = useCallback((nis) => {
+    const clean = nis.trim();
+    if (clean.length !== 5 || !/^\d{5}$/.test(clean)) {
+      setScanResult({ type: "error", message: "NIS Tidak Valid", detail: `Format NIS harus 5 digit angka. Diterima: "${clean}"` });
+      return;
+    }
+    const student = STUDENTS.find(s => s.nis === clean);
+    if (!student) {
+      setScanResult({ type: "error", message: "Siswa Tidak Ditemukan", detail: `NIS ${clean} tidak terdaftar dalam sistem.` });
+      return;
+    }
+    const now = new Date();
+    const todayKey = dateKey(now.toISOString());
+    const alreadyToday = logs.find(l => l.nis === clean && dateKey(l.ts) === todayKey && (l.status === "Hadir" || l.status === "Terlambat"));
+    if (alreadyToday) {
+      setScanResult({ type: "error", message: "Sudah Presensi", detail: `${student.nama} sudah presensi hari ini pukul ${formatTime(alreadyToday.ts)}.` });
+      return;
+    }
+    const status = getAttendanceStatus(now);
+    const entry = {
+      id: Date.now().toString(),
+      nis: student.nis,
+      nama: student.nama,
+      kelas: student.kelas,
+      status,
+      ts: now.toISOString(),
+      source: mode,
+    };
+    onRecord(entry);
+    setScanResult({ type: "success", ...entry });
+  }, [logs, mode, onRecord]);
+
+  /* ── USB scanner: focus hidden input ── */
+  useEffect(() => {
+    if (mode !== "usb") return;
+    const el = hiddenInputRef.current;
+    if (!el) return;
+    el.focus();
+
+    const onBlur = () => setTimeout(() => { if (mode === "usb") el.focus(); }, 100);
+    el.addEventListener("blur", onBlur);
+    return () => el.removeEventListener("blur", onBlur);
+  }, [mode]);
+
+  const handleUSBInput = (e) => {
+    usbBuffer.current += e.target.value;
+    e.target.value = "";
+    clearTimeout(usbTimeout.current);
+    if (usbBuffer.current.length >= 5) {
+      const nis = usbBuffer.current.slice(0, 5);
+      usbBuffer.current = "";
+      processNIS(nis);
+    } else {
+      usbTimeout.current = setTimeout(() => { usbBuffer.current = ""; }, 500);
+    }
+  };
+
+  /* ── Webcam QR ── */
+  useEffect(() => {
+    if (mode !== "webcam") {
+      if (qrScannerRef.current) {
+        qrScannerRef.current.stop().catch(() => {});
+        qrScannerRef.current = null;
+      }
+      return;
+    }
+    const scanner = new Html5Qrcode("qr-reader");
+    qrScannerRef.current = scanner;
+    scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      (decoded) => processNIS(decoded),
+      () => {}
+    ).catch(err => {
+      setScanResult({ type: "error", message: "Kamera tidak tersedia", detail: err.message || "Izinkan akses kamera di browser." });
+      setMode("usb");
+    });
+    return () => {
+      scanner.stop().catch(() => {});
+    };
+  }, [mode]);
+
+  return (
+    <div className="kiosk-bg" style={{ position: "relative" }}>
+      {/* Hidden USB input */}
+      <input
+        ref={hiddenInputRef}
+        type="text"
+        aria-hidden="true"
+        style={{ position: "fixed", opacity: 0, pointerEvents: "none", width: 1, height: 1, top: 0, left: 0 }}
+        onChange={handleUSBInput}
+        tabIndex={-1}
+        readOnly={false}
+        autoComplete="off"
+      />
+
+      <div style={{ maxWidth: 640, margin: "0 auto", padding: "2.5rem 1rem 3rem" }}>
+
+        {/* Logo + clock */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1.5rem", marginBottom: "2rem" }}>
+          {/* LOGO BESAR – ganti path sesuai file logo */}
+          <div className="standby-ring">
+            <img
+              src="MASUKKAN_NAMA_FILE_LOGO_DISINI.png"
+              alt="Logo Sekolah"
+              style={{ width: 160, height: 160, objectFit: "contain", borderRadius: "50%" }}
+              onError={e => { e.target.style.display = "none"; e.target.nextSibling.style.display = "flex"; }}
+            />
+            {/* Fallback jika logo tidak ada */}
+            <div style={{ display: "none", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 160, height: 160 }}>
+              <i className="fa-solid fa-school" style={{ fontSize: "4rem", color: "var(--blue-primary)" }} />
+            </div>
+          </div>
+
+          <LiveClock />
+        </div>
+
+        {/* Mode toggle */}
+        <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", marginBottom: "1.75rem", flexWrap: "wrap" }}>
+          <button className={`mode-btn ${mode === "usb" ? "active" : ""}`} onClick={() => setMode("usb")}>
+            <i className="fa-solid fa-barcode" />  Scanner / Kartu
+          </button>
+          <button className={`mode-btn ${mode === "webcam" ? "active" : ""}`} onClick={() => setMode("webcam")}>
+            <i className="fa-solid fa-camera" />  Webcam QR Code
+          </button>
+        </div>
+
+        {/* Instruction card */}
+        <div className="card" style={{ padding: "2rem", textAlign: "center" }}>
+          {mode === "usb" ? (
+            <>
+              <div style={{ fontSize: "3.5rem", marginBottom: "1rem" }}>
+                <i className="fa-solid fa-id-card" style={{ color: "var(--blue-light)" }} />
+              </div>
+              <h3 style={{ margin: "0 0 0.5rem", fontWeight: 700, fontSize: "1.15rem" }}>
+                Tempelkan Kartu atau Scan Barcode
+              </h3>
+              <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.6 }}>
+                Arahkan scanner/kartu RFID ke reader. Sistem akan memproses<br />
+                secara otomatis setelah membaca <strong>5 digit NIS</strong>.
+              </p>
+              <div style={{ marginTop: "1.25rem", padding: "0.75rem 1rem", background: "#fffbeb", borderRadius: 10, border: "1px solid #fde68a", display: "inline-flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", color: "#92400e" }}>
+                <i className="fa-solid fa-shield-halved" />
+                Mode aman: input keyboard manual dinonaktifkan
+              </div>
+            </>
+          ) : (
+            <>
+              <p style={{ margin: "0 0 1rem", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                Arahkan kode QR kartu Anda ke kamera
+              </p>
+              <div style={{ borderRadius: 14, overflow: "hidden", border: "3px solid var(--blue-border)" }}>
+                <div id="qr-reader" />
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Recent today */}
+        <RecentToday logs={logs} />
+      </div>
+
+      {scanResult && (
+        <ScanPopup result={scanResult} onClose={() => setScanResult(null)} />
+      )}
+    </div>
+  );
+}
+
+function RecentToday({ logs }) {
+  const todayKey = dateKey(new Date().toISOString());
+  const todayLogs = logs.filter(l => dateKey(l.ts) === todayKey).slice(-5).reverse();
+  if (!todayLogs.length) return null;
+  return (
+    <div style={{ marginTop: "1.5rem" }}>
+      <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: "0.75rem", paddingLeft: "0.25rem" }}>
+        <i className="fa-regular fa-clock" /> &nbsp;Presensi Hari Ini (5 Terakhir)
+      </div>
+      <div className="card" style={{ overflow: "hidden" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }} className="data-table">
+          <tbody>
+            {todayLogs.map(l => (
+              <tr key={l.id}>
+                <td style={{ fontWeight: 600 }}>{l.nama}</td>
+                <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>{l.kelas}</td>
+                <td><StatusBadge status={l.status} /></td>
+                <td style={{ fontFamily: "JetBrains Mono", fontSize: "0.8rem", color: "var(--text-muted)" }}>{formatTime(l.ts)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN – LOGIN PIN
+═══════════════════════════════════════════════ */
+function AdminLogin({ onLogin }) {
+  const [pin, setPin] = useState("");
+  const [err, setErr] = useState(false);
+  const submit = () => {
+    if (pin === CONFIG.ADMIN_PIN) { onLogin(); }
+    else { setErr(true); setPin(""); setTimeout(() => setErr(false), 1500); }
+  };
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "calc(100vh - 56px)", background: "var(--bg-app)" }}>
+      <div className="card" style={{ padding: "2.5rem 2rem", width: 340, textAlign: "center" }}>
+        <div style={{ fontSize: "2.5rem", marginBottom: "1rem", color: "var(--blue-primary)" }}>
+          <i className="fa-solid fa-user-shield" />
+        </div>
+        <h2 style={{ margin: "0 0 0.25rem", fontWeight: 800, fontSize: "1.2rem" }}>Admin Dashboard</h2>
+        <p style={{ margin: "0 0 1.5rem", color: "var(--text-muted)", fontSize: "0.85rem" }}>Masukkan PIN untuk melanjutkan</p>
+        <input
+          type="password"
+          className="input-field"
+          placeholder="PIN Admin"
+          value={pin}
+          onChange={e => setPin(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && submit()}
+          style={err ? { borderColor: "var(--danger)", animation: "shake 0.3s" } : {}}
+          maxLength={6}
+          autoFocus
+        />
+        {err && <p style={{ color: "var(--danger)", fontSize: "0.82rem", marginTop: "0.4rem" }}>PIN salah, coba lagi.</p>}
+        <button className="btn-primary" onClick={submit} style={{ width: "100%", marginTop: "1rem" }}>
+          <i className="fa-solid fa-right-to-bracket" /> &nbsp;Masuk
+        </button>
+        <p style={{ marginTop: "1rem", fontSize: "0.75rem", color: "var(--text-muted)" }}>PIN default: 1234 (ubah di CONFIG)</p>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN – INPUT MANUAL
+═══════════════════════════════════════════════ */
+function ManualInput({ logs, onRecord }) {
+  const [nis, setNis] = useState("");
+  const [found, setFound] = useState(null);
+  const [status, setStatus] = useState("Sakit");
+  const [success, setSuccess] = useState("");
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (nis.length === 5) {
+      const s = STUDENTS.find(st => st.nis === nis);
+      setFound(s || null);
+    } else {
+      setFound(null);
+    }
+  }, [nis]);
+
+  const submit = () => {
+    setErr(""); setSuccess("");
+    if (!found) { setErr("NIS tidak ditemukan."); return; }
+    const now = new Date();
+    const todayKey = dateKey(now.toISOString());
+    const alreadyToday = logs.find(l => l.nis === found.nis && dateKey(l.ts) === todayKey);
+    if (alreadyToday && (status === "Sakit" || status === "Izin") && (alreadyToday.status === "Hadir" || alreadyToday.status === "Terlambat")) {
+      setErr(`${found.nama} sudah tercatat hadir/terlambat hari ini.`); return;
+    }
+    const entry = {
+      id: Date.now().toString(),
+      nis: found.nis,
+      nama: found.nama,
+      kelas: found.kelas,
+      status,
+      ts: now.toISOString(),
+      source: "manual",
+    };
+    onRecord(entry);
+    setSuccess(`✓ ${found.nama} dicatat sebagai ${status}.`);
+    setNis(""); setFound(null);
+  };
+
+  return (
+    <div className="card" style={{ padding: "1.75rem" }}>
+      <h3 style={{ margin: "0 0 1.25rem", fontWeight: 700, fontSize: "1.05rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <i className="fa-solid fa-pen-to-square" style={{ color: "var(--blue-primary)" }} />
+        Input Manual Ketidakhadiran
+      </h3>
+      <div style={{ display: "grid", gap: "1rem" }}>
+        <div>
+          <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "0.35rem" }}>NIS Siswa (5 Digit)</label>
+          <input
+            type="text"
+            className="input-field"
+            placeholder="Contoh: 24001"
+            value={nis}
+            onChange={e => setNis(e.target.value.replace(/\D/g, "").slice(0, 5))}
+            maxLength={5}
+          />
+          {found && (
+            <div style={{ marginTop: "0.5rem", padding: "0.6rem 0.9rem", background: "#eff6ff", borderRadius: 8, fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--blue-primary)", fontWeight: 600 }}>
+              <i className="fa-solid fa-user-check" />
+              {found.nama} – {found.kelas}
+            </div>
+          )}
+        </div>
+        <div>
+          <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "0.35rem" }}>Status Ketidakhadiran</label>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            {["Sakit","Izin","Alpha"].map(s => (
+              <button
+                key={s}
+                onClick={() => setStatus(s)}
+                style={{
+                  padding: "0.5rem 1.25rem",
+                  borderRadius: 9,
+                  border: `2px solid ${status === s ? "transparent" : "var(--blue-border)"}`,
+                  background: status === s ? ({ Sakit: "#dbeafe", Izin: "#e0e7ff", Alpha: "#fee2e2" }[s]) : "#fff",
+                  color: status === s ? ({ Sakit: "#1e40af", Izin: "#3730a3", Alpha: "#991b1b" }[s]) : "var(--text-muted)",
+                  fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", fontFamily: "Lexend",
+                  transition: "all 0.15s"
+                }}
+              >{s}</button>
+            ))}
+          </div>
+        </div>
+        {err && <div style={{ padding: "0.6rem 1rem", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, color: "#dc2626", fontSize: "0.85rem" }}><i className="fa-solid fa-circle-xmark" /> {err}</div>}
+        {success && <div style={{ padding: "0.6rem 1rem", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, color: "#166534", fontSize: "0.85rem" }}><i className="fa-solid fa-circle-check" /> {success}</div>}
+        <button className="btn-primary" onClick={submit} disabled={!found}>
+          <i className="fa-solid fa-floppy-disk" /> &nbsp;Simpan Ketidakhadiran
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN – REKAP HARIAN
+═══════════════════════════════════════════════ */
+function RekapHarian({ logs }) {
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
+
+  const dayLogs = logs.filter(l => {
+    const d = new Date(l.ts);
+    const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    return k === selectedDate;
+  });
+
+  const exportCSV = () => {
+    const rows = [["NIS","Nama","Kelas","Status","Waktu","Sumber"]];
+    dayLogs.forEach(l => rows.push([l.nis, l.nama, l.kelas, l.status, formatTime(l.ts), l.source]));
+    const csv = rows.map(r => r.map(c => `"${c}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `presensi_harian_${selectedDate}.csv`; a.click();
+  };
+
+  const stats = ["Hadir","Terlambat","Sakit","Izin","Alpha"].map(s => ({
+    s, n: dayLogs.filter(l => l.status === s).length
+  }));
+
+  return (
+    <div className="card" style={{ padding: "1.75rem" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem" }}>
+        <h3 style={{ margin: 0, fontWeight: 700, fontSize: "1.05rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <i className="fa-solid fa-calendar-day" style={{ color: "var(--blue-primary)" }} /> Rekap Harian
+        </h3>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <input type="date" className="input-field" style={{ width: "auto" }} value={selectedDate} onChange={e => setSelectedDate(e.target.value)} />
+          <button className="btn-outline" onClick={exportCSV}><i className="fa-solid fa-download" /> CSV</button>
+        </div>
+      </div>
+
+      {/* stat pills */}
+      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1.25rem" }}>
+        {stats.map(({ s, n }) => (
+          <div key={s} style={{ display: "flex", alignItems: "center", gap: "0.4rem", padding: "0.35rem 0.85rem", borderRadius: 9999, background: "#f8faff", border: "1px solid #e0ebff", fontSize: "0.8rem", fontWeight: 600 }}>
+            <StatusBadge status={s} /> <span style={{ color: "var(--text-main)" }}>{n}</span>
+          </div>
+        ))}
+      </div>
+
+      {dayLogs.length === 0 ? (
+        <div style={{ textAlign: "center", color: "var(--text-muted)", padding: "2.5rem 0", fontSize: "0.9rem" }}>
+          <i className="fa-regular fa-folder-open" style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }} />
+          Tidak ada data untuk tanggal ini.
+        </div>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }} className="data-table">
+            <thead>
+              <tr>
+                <th>NIS</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Waktu</th><th>Sumber</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dayLogs.sort((a,b) => new Date(a.ts)-new Date(b.ts)).map(l => (
+                <tr key={l.id}>
+                  <td style={{ fontFamily: "JetBrains Mono", fontSize: "0.82rem" }}>{l.nis}</td>
+                  <td style={{ fontWeight: 600 }}>{l.nama}</td>
+                  <td style={{ color: "var(--text-muted)" }}>{l.kelas}</td>
+                  <td><StatusBadge status={l.status} /></td>
+                  <td style={{ fontFamily: "JetBrains Mono", fontSize: "0.8rem" }}>{formatTime(l.ts)}</td>
+                  <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>{l.source}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN – REKAP BULANAN
+═══════════════════════════════════════════════ */
+function RekapBulanan({ logs }) {
+  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+
+  const monthLogs = logs.filter(l => l.ts.slice(0, 7) === selectedMonth);
+
+  const byStudent = {};
+  STUDENTS.forEach(s => { byStudent[s.nis] = { ...s, Terlambat: 0, Sakit: 0, Izin: 0, Alpha: 0 }; });
+  monthLogs.forEach(l => {
+    if (byStudent[l.nis] && ["Terlambat","Sakit","Izin","Alpha"].includes(l.status)) {
+      byStudent[l.nis][l.status]++;
+    }
+  });
+
+  const rows = Object.values(byStudent).filter(r => r.Terlambat + r.Sakit + r.Izin + r.Alpha > 0);
+
+  const exportCSV = () => {
+    const header = [["NIS","Nama","Kelas","Terlambat","Sakit","Izin","Alpha"]];
+    const data = rows.map(r => [r.nis, r.nama, r.kelas, r.Terlambat, r.Sakit, r.Izin, r.Alpha]);
+    const csv = [...header, ...data].map(r => r.map(c => `"${c}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `presensi_bulanan_${selectedMonth}.csv`; a.click();
+  };
+
+  return (
+    <div className="card" style={{ padding: "1.75rem" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem" }}>
+        <h3 style={{ margin: 0, fontWeight: 700, fontSize: "1.05rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <i className="fa-solid fa-chart-bar" style={{ color: "var(--blue-primary)" }} /> Rekap Bulanan
+        </h3>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <input type="month" className="input-field" style={{ width: "auto" }} value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} />
+          <button className="btn-outline" onClick={exportCSV}><i className="fa-solid fa-download" /> CSV</button>
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <div style={{ textAlign: "center", color: "var(--text-muted)", padding: "2.5rem 0", fontSize: "0.9rem" }}>
+          <i className="fa-regular fa-folder-open" style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }} />
+          Tidak ada data pelanggaran bulan ini.
+        </div>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }} className="data-table">
+            <thead>
+              <tr>
+                <th>NIS</th><th>Nama</th><th>Kelas</th>
+                <th style={{ color: "#92400e" }}>Terlambat</th>
+                <th style={{ color: "#1e40af" }}>Sakit</th>
+                <th style={{ color: "#3730a3" }}>Izin</th>
+                <th style={{ color: "#991b1b" }}>Alpha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.nis}>
+                  <td style={{ fontFamily: "JetBrains Mono", fontSize: "0.82rem" }}>{r.nis}</td>
+                  <td style={{ fontWeight: 600 }}>{r.nama}</td>
+                  <td style={{ color: "var(--text-muted)" }}>{r.kelas}</td>
+                  <td style={{ textAlign: "center" }}><span className="badge badge-terlambat">{r.Terlambat}</span></td>
+                  <td style={{ textAlign: "center" }}><span className="badge badge-sakit">{r.Sakit}</span></td>
+                  <td style={{ textAlign: "center" }}><span className="badge badge-izin">{r.Izin}</span></td>
+                  <td style={{ textAlign: "center" }}><span className="badge badge-alpha">{r.Alpha}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ADMIN TAB
+═══════════════════════════════════════════════ */
+function AdminTab({ logs, onRecord }) {
+  const [authed, setAuthed] = useState(false);
+  const [sub, setSub] = useState("manual");
+
+  if (!authed) return <AdminLogin onLogin={() => setAuthed(true)} />;
+
+  return (
+    <div style={{ background: "var(--bg-app)", minHeight: "calc(100vh - 56px)" }}>
+      <div style={{ maxWidth: 860, margin: "0 auto", padding: "2rem 1rem 3rem" }}>
+        {/* Sub-tab bar */}
+        <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.75rem", flexWrap: "wrap" }}>
+          {[
+            { id: "manual", label: "Input Manual", icon: "fa-pen-to-square" },
+            { id: "harian", label: "Rekap Harian", icon: "fa-calendar-day" },
+            { id: "bulanan", label: "Rekap Bulanan", icon: "fa-chart-bar" },
+          ].map(t => (
+            <button key={t.id} className={`admin-tab ${sub === t.id ? "active" : ""}`} onClick={() => setSub(t.id)}>
+              <i className={`fa-solid ${t.icon}`} /> &nbsp;{t.label}
+            </button>
+          ))}
+          <button onClick={() => setAuthed(false)} style={{ marginLeft: "auto" }} className="btn-outline">
+            <i className="fa-solid fa-right-from-bracket" /> Logout
+          </button>
+        </div>
+
+        {/* Stat overview */}
+        {sub === "manual" && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.75rem", marginBottom: "1.5rem" }}>
+            {[
+              { label: "Total Siswa", val: STUDENTS.length, icon: "fa-users", color: "#1d4ed8", bg: "#eff6ff" },
+              { label: "Hadir Hari Ini", val: logs.filter(l => dateKey(l.ts) === dateKey(new Date().toISOString()) && l.status === "Hadir").length, icon: "fa-circle-check", color: "#059669", bg: "#f0fdf4" },
+              { label: "Terlambat", val: logs.filter(l => dateKey(l.ts) === dateKey(new Date().toISOString()) && l.status === "Terlambat").length, icon: "fa-clock", color: "#d97706", bg: "#fffbeb" },
+              { label: "Alpha Hari Ini", val: logs.filter(l => dateKey(l.ts) === dateKey(new Date().toISOString()) && l.status === "Alpha").length, icon: "fa-user-xmark", color: "#dc2626", bg: "#fef2f2" },
+            ].map(c => (
+              <div key={c.label} className="stat-card" style={{ background: c.bg, border: "1px solid transparent" }}>
+                <i className={`fa-solid ${c.icon}`} style={{ fontSize: "1.4rem", color: c.color }} />
+                <div>
+                  <div style={{ fontSize: "1.5rem", fontWeight: 800, lineHeight: 1, color: c.color }}>{c.val}</div>
+                  <div style={{ fontSize: "0.72rem", color: c.color, opacity: 0.7, fontWeight: 600, marginTop: "0.1rem" }}>{c.label}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {sub === "manual" && <ManualInput logs={logs} onRecord={onRecord} />}
+        {sub === "harian" && <RekapHarian logs={logs} />}
+        {sub === "bulanan" && <RekapBulanan logs={logs} />}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   NAVBAR
+═══════════════════════════════════════════════ */
+function Navbar({ activeTab, setActiveTab }) {
+  return (
+    <nav className="navbar" style={{ display: "flex", alignItems: "center", padding: "0.6rem 1.25rem", gap: "1rem", position: "sticky", top: 0, zIndex: 50 }}>
+      {/* LOGO KECIL – ganti path sesuai file logo */}
+      <img
+        src="MASUKKAN_NAMA_FILE_LOGO_DISINI.png"
+        alt="Logo Sekolah"
+        style={{ height: 36, width: 36, objectFit: "contain", borderRadius: "50%", background: "rgba(255,255,255,0.15)", flexShrink: 0 }}
+        onError={e => { e.target.style.display = "none"; }}
+      />
+      <div style={{ flex: 1 }}>
+        <div style={{ fontWeight: 900, fontSize: "1.05rem", color: "#fff", letterSpacing: "0.04em" }}>
+          {CONFIG.APP_NAME}
+        </div>
+        <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.65)", fontWeight: 400, marginTop: "-1px" }}>
+          {CONFIG.SCHOOL_NAME}
+        </div>
+      </div>
+
+      {/* Tab pills */}
+      <div style={{ display: "flex", gap: "0.35rem", background: "rgba(255,255,255,0.12)", borderRadius: 9999, padding: "0.25rem" }}>
+        {[
+          { id: "kiosk", label: "Kiosk Siswa", icon: "fa-id-badge" },
+          { id: "admin", label: "Admin", icon: "fa-sliders" },
+        ].map(t => (
+          <button
+            key={t.id}
+            className={`tab-pill ${activeTab === t.id ? "active" : "inactive"}`}
+            onClick={() => setActiveTab(t.id)}
+            style={{ border: "none", cursor: "pointer" }}
+          >
+            <i className={`fa-solid ${t.icon}`} /> &nbsp;{t.label}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   ROOT APP
+═══════════════════════════════════════════════ */
+function App() {
+  const [activeTab, setActiveTab] = useState("kiosk");
+  const [logs, setLogs] = useState(loadLogs);
+
+  const handleRecord = useCallback((entry) => {
+    setLogs(prev => {
+      const updated = [...prev, entry];
+      saveLogs(updated);
+      return updated;
+    });
+    // Send to Google Apps Script
+    sendToGAS(entry);
+  }, []);
+
+  return (
+    <div style={{ minHeight: "100vh" }}>
+      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      {activeTab === "kiosk"
+        ? <KioskTab logs={logs} onRecord={handleRecord} />
+        : <AdminTab logs={logs} onRecord={handleRecord} />
+      }
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
